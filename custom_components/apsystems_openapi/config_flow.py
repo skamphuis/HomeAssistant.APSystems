@@ -100,7 +100,7 @@ class APSystemsOptionsFlow(config_entries.OptionsFlow):
 
         current = self.config_entry.options.get(
             CONF_UPDATE_INTERVAL,
-            recommended_update_interval(1),
+            recommended_update_interval(1, 0),
         )
         schema = vol.Schema(
             {

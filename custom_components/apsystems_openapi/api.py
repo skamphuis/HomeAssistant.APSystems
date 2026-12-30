@@ -115,6 +115,93 @@ def latest_power_watts(payload: dict[str, Any]) -> float | None:
     return parse_float(power[-1])
 
 
+def parse_hourly_energy(payload: Any) -> list[float | None]:
+    """Parse the 24-value hourly energy list."""
+    if not isinstance(payload, list):
+        return []
+    return [parse_float(item) for item in payload]
+
+
+def parse_batch_power(payload: dict[str, Any]) -> dict[str, dict[int, float | None]]:
+    """Parse ECU batch power telemetry into inverter/channel latest watts."""
+    power_map = payload.get("power")
+    if not isinstance(power_map, dict):
+        return {}
+
+    parsed: dict[str, dict[int, float | None]] = {}
+    for key, values in power_map.items():
+        if not isinstance(key, str) or "-" not in key:
+            continue
+        uid, channel_text = key.rsplit("-", 1)
+        try:
+            channel = int(channel_text)
+        except ValueError:
+            continue
+        latest = None
+        if isinstance(values, list) and values:
+            latest = parse_float(values[-1])
+        parsed.setdefault(uid, {})[channel] = latest
+    return parsed
+
+
+def parse_batch_energy(payload: dict[str, Any]) -> dict[str, dict[int, float | None]]:
+    """Parse ECU batch daily energy into inverter/channel kWh."""
+    energy_list = payload.get("energy")
+    if not isinstance(energy_list, list):
+        return {}
+
+    parsed: dict[str, dict[int, float | None]] = {}
+    for item in energy_list:
+        if not isinstance(item, str):
+            continue
+        parts = item.split("-")
+        if len(parts) < 3:
+            continue
+        energy = parse_float(parts[-1])
+        try:
+            channel = int(parts[-2])
+        except ValueError:
+            continue
+        uid = "-".join(parts[:-2])
+        parsed.setdefault(uid, {})[channel] = energy
+    return parsed
+
+
+def parse_inverter_summary(payload: dict[str, Any]) -> dict[str, Any]:
+    """Parse per-channel inverter summary energy values."""
+    channels: dict[int, dict[str, float | None]] = {}
+    for channel in range(1, 5):
+        today = parse_float(payload.get(f"d{channel}"))
+        month = parse_float(payload.get(f"m{channel}"))
+        year = parse_float(payload.get(f"y{channel}"))
+        lifetime = parse_float(payload.get(f"t{channel}"))
+        if any(value is not None for value in (today, month, year, lifetime)):
+            channels[channel] = {
+                "today": today,
+                "month": month,
+                "year": year,
+                "lifetime": lifetime,
+            }
+
+    def _sum(field: str) -> float | None:
+        values = [
+            channel[field]
+            for channel in channels.values()
+            if channel[field] is not None
+        ]
+        if not values:
+            return None
+        return float(sum(values))
+
+    return {
+        "channels": channels,
+        "today": _sum("today"),
+        "month": _sum("month"),
+        "year": _sum("year"),
+        "lifetime": _sum("lifetime"),
+    }
+
+
 class APSystemsAPIClient:
     """API client for the APSystems OpenAPI."""
 
@@ -234,6 +321,49 @@ class APSystemsAPIClient:
             "GET",
             f"/user/api/v2/systems/{self._system_id}/devices/ecu/energy/{query_ecu_id(ecu_id)}",
             params={"energy_level": "minutely", "date_range": date_range},
+        )
+        data = payload.get("data", {})
+        return data if isinstance(data, dict) else {}
+
+    async def get_system_inverters(self) -> list[dict[str, Any]]:
+        """Get ECUs and nested inverters for the system."""
+        payload = await self._request(
+            "GET",
+            f"/user/api/v2/systems/inverters/{self._system_id}",
+        )
+        data = payload.get("data", [])
+        return data if isinstance(data, list) else []
+
+    async def get_system_hourly(self, date_range: str) -> list[Any]:
+        """Get hourly system energy for one day."""
+        payload = await self._request(
+            "GET",
+            f"/user/api/v2/systems/energy/{self._system_id}",
+            params={"energy_level": "hourly", "date_range": date_range},
+        )
+        data = payload.get("data", [])
+        return data if isinstance(data, list) else []
+
+    async def get_ecu_batch(
+        self,
+        ecu_id: str,
+        date_range: str,
+        energy_level: str,
+    ) -> dict[str, Any]:
+        """Get batch inverter power or energy for one ECU."""
+        payload = await self._request(
+            "GET",
+            f"/user/api/v2/systems/{self._system_id}/devices/inverter/batch/energy/{query_ecu_id(ecu_id)}",
+            params={"energy_level": energy_level, "date_range": date_range},
+        )
+        data = payload.get("data", {})
+        return data if isinstance(data, dict) else {}
+
+    async def get_inverter_summary(self, inverter_id: str) -> dict[str, Any]:
+        """Get today/month/year/lifetime energy for one inverter."""
+        payload = await self._request(
+            "GET",
+            f"/user/api/v2/systems/{self._system_id}/devices/inverter/summary/{inverter_id}",
         )
         data = payload.get("data", {})
         return data if isinstance(data, dict) else {}

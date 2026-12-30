@@ -48,3 +48,24 @@ def test_latest_power_and_float_parsing() -> None:
     assert api.parse_float("") is None
     assert api.latest_power_watts({"power": ["10", "20.5", "18"]}) == 18.0
     assert api.latest_power_watts({"power": []}) is None
+
+
+def test_batch_and_summary_parsing() -> None:
+    power = api.parse_batch_power(
+        {"power": {"701000001234-1": [10, 20], "701000001234-2": ["5.5"]}}
+    )
+    assert power["701000001234"][1] == 20.0
+    assert power["701000001234"][2] == 5.5
+
+    energy = api.parse_batch_energy(
+        {"energy": ["701000001234-1-1.24", "701000001234-2-0.80"]}
+    )
+    assert energy["701000001234"][1] == 1.24
+    assert energy["701000001234"][2] == 0.80
+
+    summary = api.parse_inverter_summary(
+        {"d1": "1.0", "d2": "2.0", "t1": "10", "t2": "20"}
+    )
+    assert summary["today"] == 3.0
+    assert summary["lifetime"] == 30.0
+    assert api.parse_hourly_energy(["0.1", "0.2"]) == [0.1, 0.2]
