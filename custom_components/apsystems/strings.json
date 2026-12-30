@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "APSystems API Configuration",
-        "description": "Enter your APSystems API credentials and system ID",
+        "title": "APSystems",
+        "description": "Enter your APSystems OpenAPI credentials",
         "data": {
           "app_id": "App ID",
           "app_secret": "App Secret",
@@ -12,12 +12,22 @@
       }
     },
     "error": {
-      "cannot_connect": "Unable to connect to APSystems API",
-      "invalid_auth": "Invalid credentials or system ID",
-      "unknown": "Unknown error occurred"
+      "cannot_connect": "Failed to connect to APSystems API",
+      "invalid_auth": "Invalid authentication credentials",
+      "unknown": "Unexpected error occurred"
     },
     "abort": {
-      "already_configured": "APSystems API is already configured"
+      "already_configured": "System is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "APSystems options",
+        "data": {
+          "update_interval": "Update interval (seconds)"
+        }
+      }
     }
   }
 }

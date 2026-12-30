@@ -5,8 +5,8 @@
         "title": "APSystems OpenAPI",
         "description": "Enter your APSystems OpenAPI credentials",
         "data": {
-          "username": "App ID",
-          "password": "App Secret",
+          "app_id": "App ID",
+          "app_secret": "App Secret",
           "system_id": "System ID"
         }
       }
@@ -18,6 +18,16 @@
     },
     "abort": {
       "already_configured": "System is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "APSystems OpenAPI options",
+        "data": {
+          "update_interval": "Update interval (seconds)"
+        }
+      }
     }
   }
 }

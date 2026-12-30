@@ -1,187 +1,142 @@
-"""Data coordinator for APSystems integration."""
+"""Data update coordinator for the APSystems OpenAPI integration."""
 
-import logging
+from __future__ import annotations
+
 from datetime import datetime, timedelta
-from typing import Any, Dict, List
+import logging
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, UPDATE_INTERVAL
-from .utils import APSystemsAPI
+from .api import (
+    APSystemsAPIAuthError,
+    APSystemsAPIClient,
+    APSystemsAPIError,
+    APSystemsAPIRateLimitError,
+    latest_power_watts,
+    parse_float,
+)
+from .const import (
+    ATTR_CAPACITY,
+    ATTR_LIFETIME,
+    ATTR_MONTH,
+    ATTR_POWER,
+    ATTR_STATUS,
+    ATTR_TODAY,
+    ATTR_YEAR,
+    CONF_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_INTERVAL,
+    DOMAIN,
+    FREE_MONTHLY_CALLS,
+    MIN_UPDATE_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
+STATUS_LIGHT = {
+    1: "normal",
+    2: "alarm",
+    3: "offline",
+    4: "no_data",
+}
 
-class APSystemsDataUpdateCoordinator(DataUpdateCoordinator):
-    """Class to manage fetching data from the APSystems API."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+def recommended_update_interval(ecu_count: int) -> int:
+    """Return a poll interval that stays inside the free monthly quota."""
+    calls_per_poll = 1 + max(ecu_count, 1)
+    polls_per_month = max(int((FREE_MONTHLY_CALLS * 0.9) / calls_per_poll), 1)
+    seconds = int((30 * 24 * 3600) / polls_per_month)
+    return max(seconds, MIN_UPDATE_INTERVAL)
+
+
+class APSystemsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Fetch APSystems data for all sensors."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        client: APSystemsAPIClient,
+    ) -> None:
         """Initialize the coordinator."""
         self.entry = entry
-        self.api = APSystemsAPI(
-            entry.data["app_id"],
-            entry.data["app_secret"]
-        )
-        self.system_id = entry.data["system_id"]
-        
+        self.client = client
+        self.system_details: dict[str, Any] = {}
+        interval = entry.options.get(CONF_UPDATE_INTERVAL)
         super().__init__(
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(
+                seconds=int(interval) if interval else DEFAULT_UPDATE_INTERVAL
+            ),
         )
 
-    async def _async_update_data(self) -> Dict[str, Any]:
-        """Update data via library."""
+    def _today(self) -> str:
+        """Return today's date in the plant timezone when available."""
+        timezone_name = self.system_details.get("timezone")
+        tzinfo = None
+        if isinstance(timezone_name, str) and timezone_name:
+            try:
+                tzinfo = ZoneInfo(timezone_name)
+            except ZoneInfoNotFoundError:
+                _LOGGER.debug("Unknown system timezone %s", timezone_name)
+        return datetime.now(tzinfo).strftime("%Y-%m-%d")
+
+    async def async_load_details(self) -> dict[str, Any]:
+        """Load system details once and cache them."""
+        self.system_details = await self.client.get_system_details()
+        ecu_ids = self.system_details.get("ecu") or []
+        if CONF_UPDATE_INTERVAL not in self.entry.options:
+            self.update_interval = timedelta(
+                seconds=recommended_update_interval(len(ecu_ids) or 1)
+            )
+        return self.system_details
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        """Fetch summary energy and current power."""
         try:
-            # Initialize default data structure
-            data = {
-                "system_details": {},
-                "system_energy": {},
-                "system_energy_today": {},
-                "inverters": [],
-                "meters": [],
-                "inverter_data": {},
-                "last_update": datetime.now().isoformat(),
-                "errors": []
-            }
-            
-            # Get system details with error handling
+            if not self.system_details:
+                await self.async_load_details()
+
+            summary = await self.client.get_system_summary()
+            ecu_ids = self.system_details.get("ecu") or []
+            power_total = 0.0
+            power_samples = 0
+            today = self._today()
+
+            for ecu_id in ecu_ids:
+                minutely = await self.client.get_ecu_minutely(str(ecu_id), today)
+                sample = latest_power_watts(minutely)
+                if sample is not None:
+                    power_total += sample
+                    power_samples += 1
+
+            capacity_kw = parse_float(self.system_details.get("capacity"))
+            light = self.system_details.get("light")
             try:
-                system_details = await self.hass.async_add_executor_job(
-                    self.api.get_system_details, self.system_id
-                )
-                if system_details.get("code") == 0:
-                    data["system_details"] = system_details.get("data", {})
-                else:
-                    _LOGGER.warning(f"System details error: {system_details.get('message', 'Unknown error')}")
-                    data["errors"].append(f"System details: {system_details.get('message', 'Unknown error')}")
-            except Exception as e:
-                _LOGGER.error(f"Failed to get system details: {e}")
-                data["errors"].append(f"System details: {e}")
-            
-            # Get system summary energy with error handling
-            try:
-                system_energy = await self.hass.async_add_executor_job(
-                    self.api.get_system_summary_energy, self.system_id
-                )
-                if system_energy.get("code") == 0:
-                    data["system_energy"] = system_energy.get("data", {})
-                else:
-                    _LOGGER.warning(f"System energy error: {system_energy.get('message', 'Unknown error')}")
-                    data["errors"].append(f"System energy: {system_energy.get('message', 'Unknown error')}")
-            except Exception as e:
-                _LOGGER.error(f"Failed to get system energy: {e}")
-                data["errors"].append(f"System energy: {e}")
-            
-            # Get system inverters with error handling
-            try:
-                inverters = await self.hass.async_add_executor_job(
-                    self.api.get_system_inverters, self.system_id
-                )
-                if inverters.get("code") == 0:
-                    data["inverters"] = inverters.get("data", [])
-                else:
-                    _LOGGER.warning(f"Inverters error: {inverters.get('message', 'Unknown error')}")
-                    data["errors"].append(f"Inverters: {inverters.get('message', 'Unknown error')}")
-            except Exception as e:
-                _LOGGER.error(f"Failed to get inverters: {e}")
-                data["errors"].append(f"Inverters: {e}")
-            
-            # Get system meters if available (optional)
-            try:
-                meters = await self.hass.async_add_executor_job(
-                    self.api.get_system_meters, self.system_id
-                )
-                if meters.get("code") == 0:
-                    data["meters"] = meters.get("data", [])
-            except Exception as e:
-                _LOGGER.debug(f"Meters not available: {e}")
-                data["meters"] = []
-            
-            # Get inverter data for each inverter with error handling
-            if data["inverters"]:
-                for inverter in data["inverters"]:
-                    inverter_id = inverter.get("uid")
-                    if inverter_id:
-                        try:
-                            inverter_energy = await self.hass.async_add_executor_job(
-                                self.api.get_inverter_summary_energy, 
-                                self.system_id, 
-                                inverter_id
-                            )
-                            if inverter_energy.get("code") == 0:
-                                data["inverter_data"][inverter_id] = inverter_energy.get("data", {})
-                            else:
-                                _LOGGER.warning(f"Inverter {inverter_id} energy error: {inverter_energy.get('message', 'Unknown error')}")
-                                data["inverter_data"][inverter_id] = {}
-                        except Exception as e:
-                            _LOGGER.warning(f"Failed to get energy data for inverter {inverter_id}: {e}")
-                            data["inverter_data"][inverter_id] = {}
-            
-            # Get today's date for daily energy
-            today = datetime.now().strftime("%Y-%m-%d")
-            
-            # Get system energy for today with error handling
-            try:
-                system_energy_today = await self.hass.async_add_executor_job(
-                    self.api.get_system_energy_period,
-                    self.system_id,
-                    today,
-                    today
-                )
-                if system_energy_today.get("code") == 0:
-                    data["system_energy_today"] = system_energy_today.get("data", {})
-                else:
-                    _LOGGER.warning(f"Today's energy error: {system_energy_today.get('message', 'Unknown error')}")
-            except Exception as e:
-                _LOGGER.warning(f"Failed to get today's energy: {e}")
-                data["system_energy_today"] = {}
-            
-            return data
-            
-        except Exception as error:
-            _LOGGER.error(f"Critical error in coordinator update: {error}")
-            # Return minimal data structure to prevent crashes
+                light_int = int(light) if light is not None else None
+            except (TypeError, ValueError):
+                light_int = None
+
             return {
-                "system_details": {},
-                "system_energy": {},
-                "system_energy_today": {},
-                "inverters": [],
-                "meters": [],
-                "inverter_data": {},
-                "last_update": datetime.now().isoformat(),
-                "errors": [f"Critical error: {error}"]
+                ATTR_POWER: power_total if power_samples else None,
+                ATTR_TODAY: parse_float(summary.get("today")),
+                ATTR_MONTH: parse_float(summary.get("month")),
+                ATTR_YEAR: parse_float(summary.get("year")),
+                ATTR_LIFETIME: parse_float(summary.get("lifetime")),
+                ATTR_CAPACITY: capacity_kw,
+                ATTR_STATUS: STATUS_LIGHT.get(light_int, None),
             }
-
-    async def get_inverter_energy_today(self, inverter_id: str) -> Dict[str, Any]:
-        """Get today's energy data for a specific inverter."""
-        try:
-            today = datetime.now().strftime("%Y-%m-%d")
-            return await self.hass.async_add_executor_job(
-                self.api.get_inverter_energy_period,
-                self.system_id,
-                inverter_id,
-                today,
-                today
-            )
-        except Exception as error:
-            _LOGGER.error(f"Failed to get today's energy for inverter {inverter_id}: {error}")
-            return {"data": {}}
-
-    async def get_inverter_power_data(self, ecu_id: str) -> Dict[str, Any]:
-        """Get power telemetry data for inverters under an ECU."""
-        try:
-            today = datetime.now().strftime("%Y-%m-%d")
-            return await self.hass.async_add_executor_job(
-                self.api.get_inverter_energy_day,
-                self.system_id,
-                ecu_id,
-                today,
-                "power"
-            )
-        except Exception as error:
-            _LOGGER.error(f"Failed to get power data for ECU {ecu_id}: {error}")
-            return {"data": {}}
+        except APSystemsAPIAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except APSystemsAPIRateLimitError as err:
+            raise UpdateFailed(
+                f"APSystems OpenAPI quota exceeded: {err}"
+            ) from err
+        except APSystemsAPIError as err:
+            raise UpdateFailed(f"Error communicating with API: {err}") from err
