@@ -1,18 +1,18 @@
 # Quick Start Guide
 
-Get your APSystems solar inverter connected to Home Assistant in minutes!
+Get your APSystems solar system connected to Home Assistant.
 
 ## Prerequisites
 
-✅ Home Assistant installed and running  
-✅ APSystems solar inverter with EMA monitoring  
-✅ APSystems OpenAPI credentials (App ID, App Secret, System ID)  
+- Home Assistant 2024.12.0 or newer
+- APSystems solar system with EMA monitoring
+- APSystems OpenAPI credentials (App ID, App Secret, System ID)
 
-> **Don't have API credentials yet?** Contact APSystems support or visit their developer portal to request OpenAPI access.
+> **Don't have API credentials yet?** Contact APSystems support to request OpenAPI access.
 
 ## Installation (Choose One Method)
 
-### Method 1: HACS (Easiest)
+### Method 1: HACS
 
 1. Open **HACS** in Home Assistant
 2. Go to **Integrations**
@@ -35,82 +35,72 @@ Get your APSystems solar inverter connected to Home Assistant in minutes!
 ### Step 1: Add Integration
 
 1. Go to **Settings** → **Devices & Services**
-2. Click **+ Add Integration** 
+2. Click **+ Add Integration**
 3. Search for **APSystems OpenAPI**
 
 ### Step 2: Enter Credentials
 
-Fill in your credentials:
-
 - **App ID**: Your APSystems OpenAPI App ID
 - **App Secret**: Your APSystems OpenAPI App Secret
-- **System ID**: Your system ID (found in EMA portal)
+- **System ID**: Your system ID from the EMA portal
 
-Example:
-```
-App ID: abc123def456
-App Secret: secretkey789xyz
-System ID: SYS123456789
-```
-
-### Step 3: Done! 🎉
+### Step 3: Done
 
 The integration will:
-- ✅ Test your connection
-- ✅ Create your solar system device
-- ✅ Set up 4 sensors automatically
-- ✅ Start updating data every 5 minutes
+
+- Test the OpenAPI connection
+- Create the solar system, ECU, and inverter devices
+- Create system, inverter, and channel sensors
+- Start polling on a quota-aware interval
 
 ## Your Sensors
 
-After setup, you'll have these sensors:
+Exact entity IDs include your system or inverter id. After setup, look in **Developer Tools → States** for names such as `sensor.apsystems_<system_id>_current_power`.
+
+### System
 
 | Sensor | What It Shows | Unit |
 |--------|---------------|------|
-| **Current Power** | Live power generation | W |
+| **Current Power** | Latest system power | W |
 | **Today Energy** | Energy generated today | kWh |
+| **Month Energy** | Energy generated this month | kWh |
+| **Year Energy** | Energy generated this year | kWh |
 | **Lifetime Energy** | Total energy ever generated | kWh |
-| **Max Power** | System's maximum capacity | W |
+| **Current Hour Energy** | Energy generated in the current hour | kWh |
+| **System Capacity** | Installed system size | kW |
+| **System Status** | `normal`, `alarm`, `offline`, or `no_data` | |
 
-Entity IDs:
-- `sensor.apsystems_current_power`
-- `sensor.apsystems_today_energy`
-- `sensor.apsystems_lifetime_energy`
-- `sensor.apsystems_max_power`
+`Today Energy` includes `hourly_kwh` attributes for hours 00 through 23.
+
+### Per inverter
+
+| Sensor | What It Shows | Unit |
+|--------|---------------|------|
+| **Current Power** | Latest inverter power | W |
+| **Today Energy** | Inverter energy today | kWh |
+| **Lifetime Energy** | Inverter lifetime energy | kWh |
+| **Channel N Power** | DC input power for that channel | W |
+| **Channel N Today Energy** | DC input energy today | kWh |
 
 ## Quick Dashboard Setup
 
-### Option 1: Simple Card
-
-1. Edit your dashboard
-2. Add **Entities Card**
-3. Select your APSystems sensors
-4. Save
-
-### Option 2: Copy This YAML
-
-Click **Edit Dashboard** → **Add Card** → **Manual** and paste:
+Replace `<system_id>` with your system ID.
 
 ```yaml
 type: entities
 title: Solar Power
 entities:
-  - entity: sensor.apsystems_current_power
+  - entity: sensor.apsystems_<system_id>_current_power
     name: Current Power
-    icon: mdi:solar-power
-  - entity: sensor.apsystems_today_energy
+  - entity: sensor.apsystems_<system_id>_today_energy
     name: Today's Production
-    icon: mdi:solar-power
-  - entity: sensor.apsystems_lifetime_energy
+  - entity: sensor.apsystems_<system_id>_lifetime_energy
     name: Total Production
-    icon: mdi:counter
 ```
-
-### Option 3: Gauge for Current Power
 
 ```yaml
 type: gauge
-entity: sensor.apsystems_current_power
+entity: sensor.apsystems_<system_id>_current_power
 name: Solar Power
 min: 0
 max: 5000
@@ -121,82 +111,34 @@ needle: true
 
 1. Go to **Settings** → **Dashboards** → **Energy**
 2. Click **Add Solar Production**
-3. Select `sensor.apsystems_today_energy`
+3. Select `sensor.apsystems_<system_id>_lifetime_energy`
 4. Click **Save**
 
-Now you can track your solar production over time! 📊
+Lifetime energy is the increasing total used by the Energy Dashboard.
 
-## Create Your First Automation
+## Refresh Interval
 
-Get notified when your panels are producing well:
-
-1. Go to **Settings** → **Automations & Scenes**
-2. Click **Create Automation**
-3. Use this YAML:
-
-```yaml
-alias: High Solar Production Alert
-trigger:
-  - platform: numeric_state
-    entity_id: sensor.apsystems_current_power
-    above: 3000
-action:
-  - service: notify.mobile_app_your_phone
-    data:
-      message: "☀️ Solar panels generating {{ states('sensor.apsystems_current_power') }}W!"
-      title: "High Solar Production"
-```
+The free OpenAPI tier allows 1,000 calls per month. The integration chooses a default interval from the number of ECUs and inverters so those calls last the month. For a 1 ECU system this is typically several hours. Change it in the integration options if you have a higher API tier.
 
 ## Troubleshooting
 
-### ❌ "Cannot Connect" Error
-- Check your internet connection
-- Verify App ID and App Secret are correct
-- Make sure your system is online in EMA portal
+### "Cannot Connect"
+- Check internet access from Home Assistant
+- Verify App ID, App Secret, and System ID
+- Confirm the system is online in the EMA portal
 
-### ❌ "Invalid Authentication" Error
-- Double-check credentials (no extra spaces)
-- Ensure API access is active
-- Try generating new credentials from APSystems
+### "Invalid Authentication"
+- Recheck credentials for extra spaces
+- Confirm OpenAPI access is active
 
-### ⚠️ Sensors Show "Unavailable"
-- Wait 5-10 minutes for first data update
-- Check **Settings** → **System** → **Logs** for errors
-- Verify your system is online and reporting to EMA
-
-### 💡 Need More Help?
-- Check the [full installation guide](INSTALLATION.md)
-- Review [examples and usage](EXAMPLES.md)
-- [Open an issue](https://github.com/skamphuis/HomeAssistant.APSystems/issues) on GitHub
-
-## What's Next?
-
-Now that you're set up, explore more:
-
-- 📊 **[View Usage Examples](EXAMPLES.md)** - Dashboard cards, automations, templates
-- 🔧 **[API Documentation](API.md)** - Technical details for developers
-- 🤝 **[Contributing Guide](CONTRIBUTING.md)** - Help improve the integration
+### Sensors show "Unavailable"
+- Wait for the next scheduled refresh
+- Check **Settings → System → Logs**
+- Confirm the system is reporting to EMA
 
 ## Getting API Credentials
 
-If you don't have APSystems OpenAPI credentials yet:
-
-1. **Contact APSystems Support**
-   - Email: support@APSystems.com
-   - Phone: Check APSystems website for your region
-
-2. **Request OpenAPI Access**
-   - Mention you need "End User OpenAPI access"
-   - Provide your system ID from EMA portal
-
-3. **Receive Credentials**
-   - You'll get an App ID and App Secret
-   - Use these to configure the integration
-
-4. **Find Your System ID**
-   - Log into [APSystems EMA portal](https://ema.apsystemsema.com)
-   - Your System ID is shown in your account dashboard
-
----
-
-**Enjoying the integration?** ⭐ Star the [GitHub repository](https://github.com/skamphuis/HomeAssistant.APSystems) and share it with others!
+1. Email APSystems support and request end-user OpenAPI access
+2. Include your EMA system ID
+3. Use the App ID and App Secret from the approval email
+4. Find the System ID in the [APSystems EMA portal](https://ema.apsystemsema.com)

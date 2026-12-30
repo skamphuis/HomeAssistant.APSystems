@@ -2,253 +2,89 @@
 
 ## Integration Architecture
 
-The APSystems OpenAPI integration follows Home Assistant's best practices for custom integrations.
-
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                      Home Assistant Core                         │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                   │
-│  ┌──────────────────────────────────────────────────────────┐   │
-│  │           APSystems OpenAPI Integration                   │   │
-│  │                                                           │   │
-│  │  ┌─────────────┐    ┌──────────────┐   ┌────────────┐  │   │
-│  │  │ Config Flow │───▶│    __init__  │──▶│  Sensors   │  │   │
-│  │  │   (Setup)   │    │  (Platform)  │   │  (Entities)│  │   │
-│  │  └─────────────┘    └──────────────┘   └────────────┘  │   │
-│  │                              │                           │   │
-│  │                              ▼                           │   │
-│  │                     ┌────────────────┐                  │   │
-│  │                     │  Coordinator   │                  │   │
-│  │                     │  (Updates)     │                  │   │
-│  │                     └────────────────┘                  │   │
-│  │                              │                           │   │
-│  │                              ▼                           │   │
-│  │                     ┌────────────────┐                  │   │
-│  │                     │  API Client    │                  │   │
-│  │                     └────────────────┘                  │   │
-│  └───────────────────────────│───────────────────────────┘   │
-│                                │                               │
-└────────────────────────────────┼───────────────────────────────┘
-                                 │
-                                 │ HTTPS (REST API)
-                                 │
-                       ┌─────────▼──────────┐
-                       │  APSystems OpenAPI │
-                       │  api.apsystemsema  │
-                       │      .com          │
-                       └────────────────────┘
-                                 │
-                                 │
-                       ┌─────────▼──────────┐
-                       │   APSystems EMA    │
-                       │   Cloud Platform   │
-                       └────────────────────┘
-                                 │
-                                 │
-                       ┌─────────▼──────────┐
-                       │  Solar Inverter    │
-                       │    (Hardware)      │
-                       └────────────────────┘
-```
-
-## Component Flow
-
-### 1. Initial Setup (Config Flow)
-```
-User → Config Flow UI → Test Connection → Create Entry → Load Platform
-```
-
-1. User enters credentials (App ID, App Secret, System ID)
-2. Config flow validates credentials by testing API connection
-3. If successful, creates a config entry
-4. Integration loads and initializes
-
-### 2. Platform Initialization
-```
-Entry → __init__.py → Create API Client → Load Sensors → Start Coordinator
-```
-
-1. `async_setup_entry` creates API client instance
-2. Stores client in hass.data
-3. Forwards setup to sensor platform
-4. Sensor platform creates coordinator and entities
-
-### 3. Data Update Cycle
-```
-┌─────────────────────────────────────────────────────────┐
-│                     Update Cycle                        │
-│                  (Every 5 minutes)                       │
-└─────────────────────────────────────────────────────────┘
-           │
-           ▼
-    ┌──────────────┐
-    │ Coordinator  │
-    │    Timer     │
-    └──────────────┘
-           │
-           ▼
-    ┌──────────────┐
-    │ API Client   │
-    │ get_all_data │
-    └──────────────┘
-           │
-           ├──▶ get_power_data()   → Current Power, Max Power
-           │
-           └──▶ get_energy_data()  → Today Energy, Lifetime Energy
-           │
-           ▼
-    ┌──────────────┐
-    │  Process &   │
-    │  Normalize   │
-    └──────────────┘
-           │
-           ▼
-    ┌──────────────┐
-    │  Update All  │
-    │   Sensors    │
-    └──────────────┘
-           │
-           ▼
-    ┌──────────────┐
-    │  Home        │
-    │  Assistant   │
-    │  UI Update   │
-    └──────────────┘
+Home Assistant
+  Config Flow → setup → Coordinator → API Client
+                                         │
+                                         │ HTTPS + HMAC-SHA256
+                                         ▼
+                               APSystems OpenAPI
+                               api.apsystemsema.com:9282
+                                         │
+                                         ▼
+                                    EMA cloud
+                                         │
+                                         ▼
+                                  ECU / inverters
 ```
 
 ## File Structure
 
 ```
 custom_components/apsystems_openapi/
-├── __init__.py           # Integration setup and platform loading
-├── config_flow.py        # UI configuration flow
-├── sensor.py            # Sensor platform and entities
-├── api.py               # API client for APSystems OpenAPI
-├── const.py             # Constants and configuration
-├── manifest.json        # Integration metadata
-├── strings.json         # UI strings
-└── translations/
-    └── en.json          # English translations
+├── __init__.py
+├── config_flow.py
+├── coordinator.py
+├── sensor.py
+├── api.py
+├── const.py
+├── manifest.json
+├── strings.json
+└── translations/en.json
 ```
 
-## Key Components
+## Setup Flow
 
-### __init__.py
-- Entry point for the integration
-- Handles setup and teardown
-- Creates API client instance
-- Manages platform loading
+1. User enters App ID, App Secret, and System ID
+2. Config flow calls system details
+3. Setup loads system details and inverter inventory
+4. Coordinator performs the first refresh
+5. Sensor platform creates system, ECU, inverter, and channel entities
 
-### config_flow.py
-- Provides UI for configuration
-- Validates credentials
-- Creates config entries
-- Prevents duplicate configurations
+## Data Update Cycle
 
-### sensor.py
-- Defines sensor entities
-- Creates data update coordinator
-- Manages sensor state updates
-- Provides device information
+Each refresh uses:
 
-### api.py
-- Handles all API communication
-- Implements authentication
-- Provides error handling
-- Normalizes API responses
+- `get_system_summary()` → today, month, year, lifetime
+- `get_system_hourly()` → 24 hourly kWh values
+- `get_ecu_minutely()` → current system power
+- `get_ecu_batch(..., "power")` → latest channel power
+- `get_ecu_batch(..., "energy")` → channel energy today
 
-### const.py
-- Defines constants
-- Sensor type definitions
-- Configuration keys
-- Default values
+Once per day the coordinator also calls `get_inverter_summary()` for each inverter to refresh lifetime energy.
 
-## Data Flow
+## Devices
 
-### Authentication
-```
-App ID + App Secret → Request Headers → APSystems API
-```
+- System device: `APSystems <system_id>`
+- ECU device: `APSystems ECU <ecu_id>`
+- Inverter device: `APSystems Inverter <uid>`, model from inverter type
 
-### Power Data Request
-```
-GET /ecu/v1/systems/{system_id}/power
-   ↓
-Response: { currentPower, maxPower }
-   ↓
-Sensor: sensor.apsystems_current_power
-```
+## Sensors
 
-### Energy Data Request
-```
-GET /ecu/v1/systems/{system_id}/energy?date=YYYY-MM-DD
-   ↓
-Response: { todayEnergy, lifetimeEnergy }
-   ↓
-Sensors: sensor.apsystems_today_energy
-         sensor.apsystems_lifetime_energy
-```
+### System
+- Current Power, Today/Month/Year/Lifetime Energy
+- Current Hour Energy
+- System Capacity, System Status
+- Today Energy attributes: `hourly_kwh`, `hours`
 
-## Error Handling
-
-```
-API Request
-    │
-    ├─▶ Success → Update Sensors
-    │
-    ├─▶ Auth Error → Log Error, Mark Unavailable
-    │
-    ├─▶ Connection Error → Retry, Log Warning
-    │
-    └─▶ Timeout → Retry, Log Warning
-```
-
-## State Management
-
-- **Available**: API responding, data current
-- **Unavailable**: API error, no connection
-- **Unknown**: Initial state before first update
+### Inverter
+- Current Power, Today Energy, Lifetime Energy
+- Channel N Power, Channel N Today Energy
 
 ## Update Strategy
 
-- **Polling Interval**: 300 seconds (5 minutes)
-- **Retry Logic**: Built into Home Assistant coordinator
-- **Backoff**: Automatic on repeated failures
-- **Cache**: Coordinator maintains last successful state
+- Default interval is quota-aware and usually several hours on the free 1,000-call tier
+- Options flow can override the interval, minimum 300 seconds
+- Coordinator keeps the last successful state
+- Auth failures raise `ConfigEntryAuthFailed`
+- Quota errors mark entities unavailable until the next successful poll
 
 ## Security
 
-- Credentials stored encrypted in Home Assistant
-- HTTPS communication with API
-- No local storage of sensitive data
-- API credentials in request headers only
+- App Secret stays in the Home Assistant config entry
+- Requests send an HMAC signature, not the secret itself
+- Communication uses HTTPS
 
-## Performance Considerations
+## Energy Dashboard
 
-- Async/await for non-blocking operations
-- Single shared aiohttp session
-- Batch API calls in get_all_data()
-- Coordinator prevents duplicate updates
-- Efficient state updates to UI
-
-## Integration with Home Assistant
-
-### Energy Dashboard
-- `today_energy` sensor auto-detected
-- `state_class: total_increasing` enables tracking
-- `device_class: energy` for proper categorization
-
-### Device Registry
-- Single device per system ID
-- All sensors grouped under device
-- Device info includes manufacturer, model
-
-### State Class Support
-- Measurement: Current Power, Max Power
-- Total Increasing: Today Energy, Lifetime Energy
-
-### Unit Handling
-- Power: Watts (W)
-- Energy: Kilowatt-hours (kWh)
-- Uses Home Assistant standard units
+Use **Lifetime Energy**. That sensor is `device_class: energy` and `state_class: total_increasing`.

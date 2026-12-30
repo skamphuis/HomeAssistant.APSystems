@@ -15,6 +15,8 @@
 
 ## Manual Installation
 
+Home Assistant 2024.12.0 or newer is required.
+
 1. Download the latest release from GitHub
 2. Extract the archive
 3. Copy the `custom_components/apsystems_openapi` folder to your Home Assistant's `custom_components` directory
@@ -45,7 +47,9 @@ Before configuring the integration, you need to obtain API credentials from APSy
    - **System ID**: Your system ID from EMA portal
 5. Click **Submit**
 
-The integration will test the connection and create the sensors automatically.
+The integration will test the connection and create system, ECU, inverter, and channel sensors automatically.
+
+For the Energy Dashboard, add **Lifetime Energy**. The default poll interval is calculated from the free OpenAPI quota of 1,000 calls per month.
 
 ## Troubleshooting
 
@@ -60,9 +64,10 @@ The integration will test the connection and create the sensors automatically.
 - Contact APSystems support if credentials don't work
 
 ### No Data Showing
-- Wait 5-10 minutes after setup for first data update
+- Wait for the first refresh; the default interval is quota-aware and can be several hours
 - Check the integration logs in Home Assistant
 - Verify your system is online in the APSystems EMA portal
+- Confirm the new sensors in **Developer Tools → States**, including inverter and channel entities
 
 ## Getting Help
 

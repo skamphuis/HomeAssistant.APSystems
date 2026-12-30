@@ -5,9 +5,7 @@
 [![License][license-shield]](LICENSE)
 [![hacs][hacsbadge]][hacs]
 
-A custom integration for Home Assistant to monitor APSystems solar inverters using the APSystems OpenAPI.
-
-**Monitor your solar production in real-time with Home Assistant!** ☀️
+A custom integration for Home Assistant to monitor APSystems solar production using the APSystems OpenAPI.
 
 [releases-shield]: https://img.shields.io/github/release/skamphuis/HomeAssistant.APSystems.svg?style=for-the-badge
 [releases]: https://github.com/skamphuis/HomeAssistant.APSystems/releases
@@ -17,42 +15,58 @@ A custom integration for Home Assistant to monitor APSystems solar inverters usi
 [hacs]: https://github.com/hacs/integration
 [hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
 
-## ⚡ Features
+## Features
 
-- 📊 **Real-time monitoring** - Live power generation data
-- 📈 **Energy tracking** - Daily and lifetime energy production
-- ⚙️ **Easy setup** - UI-based configuration flow
-- 🔄 **Automatic updates** - Data refreshes every 5 minutes
-- 📱 **Energy Dashboard** - Native integration with Home Assistant Energy
-- 🎨 **Beautiful sensors** - Four sensor types with proper device classes
+- System, ECU, inverter, and DC-channel solar sensors
+- Today, month, year, and lifetime energy
+- Current power and hourly production
+- UI configuration flow
+- Quota-aware polling for the free OpenAPI tier
+- Home Assistant Energy Dashboard support through lifetime energy
 
-### Available Sensors
+### System sensors
 
 | Sensor | Description | Unit | Device Class |
 |--------|-------------|------|--------------|
-| **Current Power** | Real-time power generation | W | power |
+| **Current Power** | Latest system power | W | power |
 | **Today Energy** | Energy generated today | kWh | energy |
+| **Month Energy** | Energy generated this month | kWh | energy |
+| **Year Energy** | Energy generated this year | kWh | energy |
 | **Lifetime Energy** | Total energy generated | kWh | energy |
-| **Max Power** | System maximum capacity | W | power |
+| **Current Hour Energy** | Energy generated in the current hour | kWh | energy |
+| **System Capacity** | Installed system size | kW | |
+| **System Status** | ECU status: `normal`, `alarm`, `offline`, `no_data` | | |
 
-## 🚀 Quick Start
+`Today Energy` also exposes `hourly_kwh` and `hours` attributes for the current day.
 
-Want to get started right away? Check out the [**Quick Start Guide**](QUICKSTART.md)!
+### ECU, inverter, and channel sensors
+
+| Device | Sensors |
+|--------|---------|
+| **ECU** | ECU id, plus inverter membership attributes |
+| **Inverter** | Current Power (W), Today Energy (kWh), Lifetime Energy (kWh) |
+| **Inverter channel** | Channel N Power (W), Channel N Today Energy (kWh) |
+
+Entity IDs include the system or inverter id, for example `sensor.apsystems_<system_id>_current_power`. Check **Developer Tools → States** for the exact IDs on your system.
+
+## Quick Start
+
+See the [Quick Start Guide](QUICKSTART.md).
 
 ### Prerequisites
 
-- Home Assistant 2023.1.0 or newer
-- APSystems solar inverter with EMA monitoring
+- Home Assistant 2024.12.0 or newer
+- APSystems solar system with EMA monitoring
 - APSystems OpenAPI credentials (App ID, App Secret, System ID)
 
-> **Need API credentials?** See the [Quick Start Guide](QUICKSTART.md#getting-api-credentials) for instructions on obtaining them.
+> **Need API credentials?** See the [Quick Start Guide](QUICKSTART.md#getting-api-credentials).
 
-## 📦 Installation
+## Installation
 
 ### HACS (Recommended)
 
 1. Open HACS in Home Assistant
-2. Go to "Integrations" 
+2. Go to "Integrations"
 3. Click "⋮" → "Custom repositories"
 4. Add repository: `https://github.com/skamphuis/HomeAssistant.APSystems`
 5. Category: "Integration"
@@ -65,9 +79,11 @@ Want to get started right away? Check out the [**Quick Start Guide**](QUICKSTART
 2. Copy `custom_components/apsystems_openapi` to your `custom_components` directory
 3. Restart Home Assistant
 
+Install only one APSystems OpenAPI integration. The repository also contains `custom_components/apsystems`, which talks to the same API.
+
 For detailed instructions, see [INSTALLATION.md](INSTALLATION.md).
 
-## ⚙️ Configuration
+## Configuration
 
 1. Go to **Settings** → **Devices & Services**
 2. Click **+ Add Integration**
@@ -77,76 +93,52 @@ For detailed instructions, see [INSTALLATION.md](INSTALLATION.md).
    - **App Secret**: Your APSystems OpenAPI App Secret
    - **System ID**: Your system ID from EMA portal
 
-That's it! Your sensors will be created automatically. ✨
+The default refresh interval is calculated to stay inside the free OpenAPI quota of 1,000 calls per month. You can change it later in the integration options.
 
-## 📚 Documentation
+## Documentation
 
-- 📖 **[Quick Start Guide](QUICKSTART.md)** - Get up and running in minutes
-- 🔧 **[Installation Guide](INSTALLATION.md)** - Detailed installation instructions
-- 💡 **[Examples & Usage](EXAMPLES.md)** - Dashboard cards, automations, and more
-- 🏗️ **[Architecture](ARCHITECTURE.md)** - Technical architecture overview
-- 📡 **[API Reference](API.md)** - API documentation for developers
-- 🤝 **[Contributing](CONTRIBUTING.md)** - Help improve the integration
+- [Quick Start Guide](QUICKSTART.md)
+- [Installation Guide](INSTALLATION.md)
+- [Examples & Usage](EXAMPLES.md)
+- [Architecture](ARCHITECTURE.md)
+- [API Reference](API.md)
+- [Contributing](CONTRIBUTING.md)
 
-## 🎨 Dashboard Examples
+## Dashboard Examples
 
 ### Simple Entities Card
 ```yaml
 type: entities
 title: Solar Power
 entities:
-  - sensor.apsystems_current_power
-  - sensor.apsystems_today_energy
-  - sensor.apsystems_lifetime_energy
+  - sensor.apsystems_<system_id>_current_power
+  - sensor.apsystems_<system_id>_today_energy
+  - sensor.apsystems_<system_id>_lifetime_energy
 ```
 
 ### Power Gauge
 ```yaml
 type: gauge
-entity: sensor.apsystems_current_power
+entity: sensor.apsystems_<system_id>_current_power
 name: Solar Power
 min: 0
 max: 5000
 needle: true
 ```
 
-See [EXAMPLES.md](EXAMPLES.md) for more dashboard and automation examples!
+See [EXAMPLES.md](EXAMPLES.md) for more dashboard and automation examples.
 
-## 🤝 Contributing
-
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-### Ways to Contribute
-
-- 🐛 Report bugs
-- 💡 Suggest new features
-- 📝 Improve documentation
-- 🔧 Submit pull requests
-- ⭐ Star the repository
-
-## 🔗 Related Links
+## Related Links
 
 - [APSystems OpenAPI Documentation](https://file.apsystemsema.com:8083/apsystems/resource/openapi/Apsystems_OpenAPI_User_Manual_End_User_EN.pdf)
 - [APSystems EMA Portal](https://ema.apsystemsema.com)
 - [Home Assistant](https://www.home-assistant.io)
 - [HACS](https://hacs.xyz)
 
-## ⚠️ Disclaimer
+## Disclaimer
 
 This is an unofficial integration and is not affiliated with or endorsed by APSystems. Use at your own risk.
 
-## 📝 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- Built for the Home Assistant community
-- Based on APSystems OpenAPI documentation
-- Thanks to all contributors!
-
----
-
-**Found this useful?** ⭐ Star this repo and share it with others!
-
-**Having issues?** 🐛 [Open an issue](https://github.com/skamphuis/HomeAssistant.APSystems/issues) on GitHub.

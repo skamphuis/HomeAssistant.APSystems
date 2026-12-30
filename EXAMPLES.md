@@ -1,17 +1,35 @@
 # Examples and Usage
 
-## Basic Usage
-
-Once configured, the integration automatically creates sensors that you can use in your Home Assistant dashboard and automations.
+Replace `<system_id>` and `<inverter_id>` with the IDs from **Developer Tools → States**.
 
 ## Available Sensors
 
-The integration provides the following sensors:
+### System
 
-- `sensor.apsystems_current_power` - Real-time power generation in Watts
-- `sensor.apsystems_today_energy` - Energy generated today in kWh
-- `sensor.apsystems_lifetime_energy` - Total energy generated in kWh
-- `sensor.apsystems_max_power` - Maximum power capacity in Watts
+- `sensor.apsystems_<system_id>_current_power` - Latest system power in W
+- `sensor.apsystems_<system_id>_today_energy` - Energy generated today in kWh
+- `sensor.apsystems_<system_id>_month_energy` - Energy generated this month in kWh
+- `sensor.apsystems_<system_id>_year_energy` - Energy generated this year in kWh
+- `sensor.apsystems_<system_id>_lifetime_energy` - Lifetime energy in kWh
+- `sensor.apsystems_<system_id>_current_hour_energy` - Energy generated in the current hour in kWh
+- `sensor.apsystems_<system_id>_system_capacity` - Installed capacity in kW
+- `sensor.apsystems_<system_id>_system_status` - `normal`, `alarm`, `offline`, or `no_data`
+
+`today_energy` attributes:
+
+- `hourly_kwh`: 24 hourly production values for the current day
+- `hours`: matching labels `00:00` through `23:00`
+
+### ECU, inverter, and channel
+
+- `sensor.apsystems_ecu_<ecu_id>_ecu` - ECU id
+- `sensor.apsystems_inverter_<inverter_id>_current_power` - Inverter power in W
+- `sensor.apsystems_inverter_<inverter_id>_today_energy` - Inverter energy today in kWh
+- `sensor.apsystems_inverter_<inverter_id>_lifetime_energy` - Inverter lifetime energy in kWh
+- `sensor.apsystems_inverter_<inverter_id>_channel_1_power` - Channel 1 power in W
+- `sensor.apsystems_inverter_<inverter_id>_channel_1_today_energy` - Channel 1 energy today in kWh
+
+Additional channels appear as `channel_2`, `channel_3`, and `channel_4` when the inverter reports them.
 
 ## Dashboard Examples
 
@@ -21,19 +39,21 @@ The integration provides the following sensors:
 type: entities
 title: Solar Power
 entities:
-  - entity: sensor.apsystems_current_power
+  - entity: sensor.apsystems_<system_id>_current_power
     name: Current Power
-  - entity: sensor.apsystems_today_energy
+  - entity: sensor.apsystems_<system_id>_today_energy
     name: Today's Energy
-  - entity: sensor.apsystems_lifetime_energy
-    name: Total Energy
+  - entity: sensor.apsystems_<system_id>_month_energy
+    name: This Month
+  - entity: sensor.apsystems_<system_id>_lifetime_energy
+    name: Lifetime Energy
 ```
 
 ### Gauge Card for Current Power
 
 ```yaml
 type: gauge
-entity: sensor.apsystems_current_power
+entity: sensor.apsystems_<system_id>_current_power
 name: Solar Power
 unit: W
 min: 0
@@ -41,13 +61,24 @@ max: 5000
 needle: true
 ```
 
-### Energy Dashboard Integration
+### Inverter Overview
 
-The sensors automatically integrate with Home Assistant's Energy Dashboard:
+```yaml
+type: entities
+title: Inverter
+entities:
+  - entity: sensor.apsystems_inverter_<inverter_id>_current_power
+  - entity: sensor.apsystems_inverter_<inverter_id>_today_energy
+  - entity: sensor.apsystems_inverter_<inverter_id>_lifetime_energy
+  - entity: sensor.apsystems_inverter_<inverter_id>_channel_1_power
+  - entity: sensor.apsystems_inverter_<inverter_id>_channel_2_power
+```
+
+### Energy Dashboard Integration
 
 1. Go to **Settings** → **Dashboards** → **Energy**
 2. Add **Solar Panels**
-3. Select `sensor.apsystems_today_energy`
+3. Select `sensor.apsystems_<system_id>_lifetime_energy`
 4. Configure and save
 
 ## Automation Examples
@@ -59,12 +90,12 @@ automation:
   - alias: High Solar Power Notification
     trigger:
       - platform: numeric_state
-        entity_id: sensor.apsystems_current_power
+        entity_id: sensor.apsystems_<system_id>_current_power
         above: 3000
     action:
       - service: notify.mobile_app
         data:
-          message: "Solar panels generating {{ states('sensor.apsystems_current_power') }}W!"
+          message: "Solar panels generating {{ states('sensor.apsystems_<system_id>_current_power') }}W!"
 ```
 
 ### Track Daily Energy Production
@@ -79,24 +110,22 @@ automation:
       - service: notify.mobile_app
         data:
           message: >
-            Today's solar energy: {{ states('sensor.apsystems_today_energy') }} kWh
+            Today's solar energy: {{ states('sensor.apsystems_<system_id>_today_energy') }} kWh
 ```
 
 ### Monitor System Status
 
 ```yaml
 automation:
-  - alias: Solar System Offline Alert
+  - alias: Solar System Alarm Alert
     trigger:
       - platform: state
-        entity_id: sensor.apsystems_current_power
-        to: "unavailable"
-        for:
-          minutes: 30
+        entity_id: sensor.apsystems_<system_id>_system_status
+        to: "alarm"
     action:
       - service: notify.mobile_app
         data:
-          message: "Solar system appears to be offline"
+          message: "APSystems reports an inverter alarm or registration issue"
           title: "Solar System Alert"
 ```
 
@@ -104,12 +133,10 @@ automation:
 
 ### Power Flow Card
 
-You can use the integration with the popular power flow card:
-
 ```yaml
 type: custom:power-flow-card
 entities:
-  solar: sensor.apsystems_current_power
+  solar: sensor.apsystems_<system_id>_current_power
 ```
 
 ### Statistics Card
@@ -117,52 +144,42 @@ entities:
 ```yaml
 type: statistics-graph
 entities:
-  - sensor.apsystems_today_energy
+  - sensor.apsystems_<system_id>_lifetime_energy
 stat_types:
-  - sum
+  - change
 period: day
 ```
 
-## Using with Node-RED
-
-Example Node-RED flow to process solar data:
-
-1. Use the `current-state` node to get sensor values
-2. Process with function nodes
-3. Store in database or send notifications
-
 ## Template Sensors
-
-Create custom template sensors for additional calculations:
 
 ```yaml
 template:
   - sensor:
-      - name: "Solar Efficiency"
+      - name: "Solar Capacity Factor"
         unit_of_measurement: "%"
         state: >
-          {% set current = states('sensor.apsystems_current_power')|float %}
-          {% set max_power = states('sensor.apsystems_max_power')|float %}
-          {% if max_power > 0 %}
-            {{ ((current / max_power) * 100)|round(1) }}
+          {% set current = states('sensor.apsystems_<system_id>_current_power')|float %}
+          {% set capacity_w = states('sensor.apsystems_<system_id>_system_capacity')|float * 1000 %}
+          {% if capacity_w > 0 %}
+            {{ ((current / capacity_w) * 100)|round(1) }}
           {% else %}
             0
           {% endif %}
 ```
 
-## Tips and Tricks
+## Tips
 
-1. **Energy Dashboard**: Add the integration to track solar production over time
-2. **History Stats**: Use history stats sensor to calculate total production hours
-3. **Utility Meter**: Create daily, monthly, and yearly energy totals
-4. **Grafana**: Export sensor data to Grafana for advanced visualization
+1. Use **Lifetime Energy** for the Energy Dashboard
+2. Use `hourly_kwh` on **Today Energy** for a daily production chart
+3. Compare inverter or channel power to spot a weak panel or microinverter
+4. Keep the default poll interval unless your OpenAPI account has a higher monthly limit
 
 ## Advanced Configuration
 
 ### Custom Update Interval
 
-The default update interval is 5 minutes. To change this, you would need to modify the `UPDATE_INTERVAL` constant in the integration files (requires manual code modification).
+Open the integration options and set **Update interval (seconds)**. The minimum is 300 seconds. A shorter interval updates sensors more often and uses the monthly API quota faster.
 
 ### Multiple Systems
 
-To monitor multiple APSystems inverters, simply add the integration multiple times with different System IDs.
+Add the integration once per System ID.
