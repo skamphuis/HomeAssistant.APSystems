@@ -1,99 +1,152 @@
-# APSystems API Home Assistant Integration
+# APSystems OpenAPI Integration for Home Assistant
 
-A Home Assistant integration for APSystems solar inverters using the APSystems OpenAPI. This integration is different from the existing APSystems integration as it uses the cloud API instead of direct inverter communication.
+[![GitHub Release][releases-shield]][releases]
+[![GitHub Activity][commits-shield]][commits]
+[![License][license-shield]](LICENSE)
+[![hacs][hacsbadge]][hacs]
 
-## Features
+A custom integration for Home Assistant to monitor APSystems solar inverters using the APSystems OpenAPI.
 
-- **System-level sensors**: Total system power, daily energy, and lifetime energy
-- **Inverter-level sensors**: Individual inverter power, daily energy, and lifetime energy  
-- **Device tracking**: System and inverter devices for monitoring connectivity
-- **Real-time data**: Automatic updates every 5 minutes (configurable)
-- **Secure authentication**: Uses APSystems signature-based authentication
+**Monitor your solar production in real-time with Home Assistant!** ☀️
 
-## Installation
+[releases-shield]: https://img.shields.io/github/release/skamphuis/HomeAssistant.APSystems.svg?style=for-the-badge
+[releases]: https://github.com/skamphuis/HomeAssistant.APSystems/releases
+[commits-shield]: https://img.shields.io/github/commit-activity/y/skamphuis/HomeAssistant.APSystems.svg?style=for-the-badge
+[commits]: https://github.com/skamphuis/HomeAssistant.APSystems/commits/main
+[license-shield]: https://img.shields.io/github/license/skamphuis/HomeAssistant.APSystems.svg?style=for-the-badge
+[hacs]: https://github.com/hacs/integration
+[hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
 
-### Method 1: HACS (Recommended)
+## ⚡ Features
 
-1. **Install HACS** (if not already installed):
-   - Go to [HACS Installation](https://hacs.xyz/docs/installation/installation/)
-   - Follow the installation instructions for your Home Assistant setup
+- 📊 **Real-time monitoring** - Live power generation data
+- 📈 **Energy tracking** - Daily and lifetime energy production
+- ⚙️ **Easy setup** - UI-based configuration flow
+- 🔄 **Automatic updates** - Data refreshes every 5 minutes
+- 📱 **Energy Dashboard** - Native integration with Home Assistant Energy
+- 🎨 **Beautiful sensors** - Four sensor types with proper device classes
 
-2. **Add Custom Repository**:
-   - Open HACS → Integrations
-   - Click the three dots menu (⋮) → Custom repositories
-   - Add repository URL: `https://github.com/yourusername/HomeAssistant.APSystems`
-   - Set Category to "Integration"
-   - Click "Add"
+### Available Sensors
 
-3. **Install Integration**:
-   - Search for "APSystems API" in HACS
-   - Click "Download" to install
-   - Restart Home Assistant
+| Sensor | Description | Unit | Device Class |
+|--------|-------------|------|--------------|
+| **Current Power** | Real-time power generation | W | power |
+| **Today Energy** | Energy generated today | kWh | energy |
+| **Lifetime Energy** | Total energy generated | kWh | energy |
+| **Max Power** | System maximum capacity | W | power |
 
-4. **Configure Integration**:
-   - Go to Settings > Devices & Services > Add Integration
-   - Search for "APSystems API" and add it
-   - Enter your API credentials:
-     - **App ID**: Your APSystems API App ID
-     - **App Secret**: Your APSystems API App Secret  
-     - **System ID**: Your APSystems system ID
+## 🚀 Quick Start
 
-### Method 2: Manual Installation
+Want to get started right away? Check out the [**Quick Start Guide**](QUICKSTART.md)!
 
-1. Copy the `custom_components/apsystems` folder to your Home Assistant `custom_components` directory
-2. Restart Home Assistant
-3. Go to Settings > Devices & Services > Add Integration
-4. Search for "APSystems API" and add it
-5. Enter your API credentials:
-   - **App ID**: Your APSystems API App ID
-   - **App Secret**: Your APSystems API App Secret  
-   - **System ID**: Your APSystems system ID
+### Prerequisites
 
-## Getting API Credentials
+- Home Assistant 2023.1.0 or newer
+- APSystems solar inverter with EMA monitoring
+- APSystems OpenAPI credentials (App ID, App Secret, System ID)
 
-To get your API credentials:
+> **Need API credentials?** See the [Quick Start Guide](QUICKSTART.md#getting-api-credentials) for instructions on obtaining them.
 
-1. Send an application email to APsystems' support email address with:
-   - Who you are
-   - Why you want to register an OpenAPI account
-   - What you plan to do with the data
+## 📦 Installation
 
-2. When approved, you'll receive an email with your App ID and App Secret
+### HACS (Recommended)
 
-## Sensors Created
+1. Open HACS in Home Assistant
+2. Go to "Integrations" 
+3. Click "⋮" → "Custom repositories"
+4. Add repository: `https://github.com/skamphuis/HomeAssistant.APSystems`
+5. Category: "Integration"
+6. Search for "APSystems OpenAPI" and install
+7. Restart Home Assistant
 
-### System Sensors
-- `sensor.apsystems_api_system_power` - Current system power in watts
-- `sensor.apsystems_api_system_energy_today` - Today's energy production in kWh
-- `sensor.apsystems_api_system_energy_total` - Lifetime energy production in kWh
+### Manual Installation
 
-### Inverter Sensors (per inverter)
-- `sensor.apsystems_api_inverter_[ID]_power` - Current inverter power in watts
-- `sensor.apsystems_api_inverter_[ID]_energy_today` - Today's energy production in kWh
-- `sensor.apsystems_api_inverter_[ID]_energy_total` - Lifetime energy production in kWh
+1. Download the [latest release](https://github.com/skamphuis/HomeAssistant.APSystems/releases)
+2. Copy `custom_components/apsystems_openapi` to your `custom_components` directory
+3. Restart Home Assistant
 
-## Devices Created
+For detailed instructions, see [INSTALLATION.md](INSTALLATION.md).
 
-- **System Device**: Represents your entire APSystems solar system
-- **Inverter Devices**: Individual devices for each inverter in your system
+## ⚙️ Configuration
 
-## Configuration
+1. Go to **Settings** → **Devices & Services**
+2. Click **+ Add Integration**
+3. Search for **APSystems OpenAPI**
+4. Enter your credentials:
+   - **App ID**: Your APSystems OpenAPI App ID
+   - **App Secret**: Your APSystems OpenAPI App Secret
+   - **System ID**: Your system ID from EMA portal
 
-The integration automatically discovers your inverters and creates appropriate sensors and devices. No additional configuration is required after the initial setup.
+That's it! Your sensors will be created automatically. ✨
 
-## Troubleshooting
+## 📚 Documentation
 
-If you encounter issues:
+- 📖 **[Quick Start Guide](QUICKSTART.md)** - Get up and running in minutes
+- 🔧 **[Installation Guide](INSTALLATION.md)** - Detailed installation instructions
+- 💡 **[Examples & Usage](EXAMPLES.md)** - Dashboard cards, automations, and more
+- 🏗️ **[Architecture](ARCHITECTURE.md)** - Technical architecture overview
+- 📡 **[API Reference](API.md)** - API documentation for developers
+- 🤝 **[Contributing](CONTRIBUTING.md)** - Help improve the integration
 
-1. Check that your API credentials are correct
-2. Verify your system ID is valid
-3. Check the Home Assistant logs for any error messages
-4. Ensure your APSystems system is online and reporting data
+## 🎨 Dashboard Examples
 
-## API Documentation
+### Simple Entities Card
+```yaml
+type: entities
+title: Solar Power
+entities:
+  - sensor.apsystems_current_power
+  - sensor.apsystems_today_energy
+  - sensor.apsystems_lifetime_energy
+```
 
-This integration uses the APSystems OpenAPI. For more information, see the [APSystems OpenAPI User Manual](https://file.apsystemsema.com:8083/apsystems/resource/openapi/Apsystems_OpenAPI_User_Manual_End_User_EN.pdf).
+### Power Gauge
+```yaml
+type: gauge
+entity: sensor.apsystems_current_power
+name: Solar Power
+min: 0
+max: 5000
+needle: true
+```
 
-## License
+See [EXAMPLES.md](EXAMPLES.md) for more dashboard and automation examples!
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+## 🤝 Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+### Ways to Contribute
+
+- 🐛 Report bugs
+- 💡 Suggest new features
+- 📝 Improve documentation
+- 🔧 Submit pull requests
+- ⭐ Star the repository
+
+## 🔗 Related Links
+
+- [APSystems OpenAPI Documentation](https://file.apsystemsema.com:8083/apsystems/resource/openapi/Apsystems_OpenAPI_User_Manual_End_User_EN.pdf)
+- [APSystems EMA Portal](https://ema.apsystemsema.com)
+- [Home Assistant](https://www.home-assistant.io)
+- [HACS](https://hacs.xyz)
+
+## ⚠️ Disclaimer
+
+This is an unofficial integration and is not affiliated with or endorsed by APSystems. Use at your own risk.
+
+## 📝 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- Built for the Home Assistant community
+- Based on APSystems OpenAPI documentation
+- Thanks to all contributors!
+
+---
+
+**Found this useful?** ⭐ Star this repo and share it with others!
+
+**Having issues?** 🐛 [Open an issue](https://github.com/skamphuis/HomeAssistant.APSystems/issues) on GitHub.
