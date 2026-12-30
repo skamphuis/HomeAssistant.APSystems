@@ -1,10 +1,12 @@
 {
-  "domain": "apsystems_api",
-  "name": "APSystems API",
-  "documentation": "https://github.com/skamphuis/HomeAssistant.APSystems",
-  "requirements": ["requests>=2.25.0", "cryptography>=3.4.0"],
-  "dependencies": [],
+  "domain": "apsystems",
+  "name": "APSystems",
   "codeowners": ["@skamphuis"],
   "config_flow": true,
-  "version": "1.0.0"
+  "documentation": "https://github.com/skamphuis/HomeAssistant.APSystems",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/skamphuis/HomeAssistant.APSystems/issues",
+  "requirements": [],
+  "version": "1.1.0"
 }
