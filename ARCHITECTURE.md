@@ -1,5 +1,7 @@
 # Architecture Overview
 
+This integration talks to the APSystems EMA OpenAPI in the cloud. The APsystems integration that ships with Home Assistant talks to EZ1 microinverters over the local API, so it does not cover every APSystems inverter type.
+
 ## Integration Architecture
 
 ```

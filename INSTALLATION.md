@@ -1,5 +1,7 @@
 # Installation Guide
 
+Home Assistant includes an APsystems integration for EZ1 microinverters. Use this OpenAPI integration when your inverters are a different type, or when the built-in integration cannot talk to your system.
+
 ## HACS Installation (Recommended)
 
 1. Open HACS in Home Assistant

@@ -7,6 +7,12 @@
 
 A custom integration for Home Assistant to monitor APSystems solar production using the APSystems OpenAPI.
 
+## Why this integration
+
+Home Assistant ships with an [APsystems](https://www.home-assistant.io/integrations/apsystems/) integration for EZ1 microinverters that use the local API. That built-in integration covers the EZ1 family. Other APSystems inverter types, including the system this project was built for, need a different connection.
+
+This integration reads production from the APSystems EMA OpenAPI. Systems that report to EMA and have OpenAPI credentials can be monitored in Home Assistant, including inverter types the built-in integration does not support.
+
 [releases-shield]: https://img.shields.io/github/release/skamphuis/HomeAssistant.APSystems.svg?style=for-the-badge
 [releases]: https://github.com/skamphuis/HomeAssistant.APSystems/releases
 [commits-shield]: https://img.shields.io/github/commit-activity/y/skamphuis/HomeAssistant.APSystems.svg?style=for-the-badge

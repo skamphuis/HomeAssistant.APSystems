@@ -2,6 +2,8 @@
 
 Home Assistant integration for APSystems solar production using the APSystems OpenAPI.
 
+The APsystems integration that ships with Home Assistant supports EZ1 microinverters. This integration uses the EMA OpenAPI so other APSystems inverter types can be monitored as well.
+
 ## Features
 
 - System sensors: current power, today/month/year/lifetime energy, current hour energy, capacity, status

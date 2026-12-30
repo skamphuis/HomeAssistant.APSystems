@@ -2,6 +2,8 @@
 
 Get your APSystems solar system connected to Home Assistant.
 
+The APsystems integration that ships with Home Assistant supports EZ1 microinverters on the local API. This integration uses the EMA OpenAPI, so it can read production from other APSystems inverter types as well, including systems the built-in integration does not support.
+
 ## Prerequisites
 
 - Home Assistant 2024.12.0 or newer
